@@ -170,6 +170,55 @@ export function notifyShopOrder(order, items = [], email) {
   });
 }
 
+const PAY_AR = { cash: 'كاش عند الاستلام', whish: 'Whish Money', neo: 'Neo' };
+const filamentLines = (o) => (o.items || [])
+  .map((i) => `${esc(i.qty)} × ${esc(i.label)} ${i.color_name ? `— ${esc(i.color_name)}` : ''} ${i.material ? `(${esc(i.material)})` : ''} — $${esc(Number(i.unit_price).toFixed(2))}`)
+  .join('<br>');
+
+/** طلب فيلامنت جديد — للمحل */
+export function notifyFilamentOrder(o) {
+  const html = `<div dir="rtl" style="font-family:Arial,sans-serif">
+    <h2 style="margin:0 0 8px">طلب فيلامنت جديد — #${esc(o.id)}</h2>
+    ${table([
+      ['الاسم', esc(o.name)],
+      ['الهاتف', `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · <a href="https://wa.me/${esc(String(o.phone || '').replace(/\D/g, ''))}">WhatsApp</a>`],
+      ['الاستلام', o.delivery === 'pickup' ? 'من المحل' : `توصيل — ${esc(o.address)} ${o.city ? `— ${esc(o.city)}` : ''}`],
+      ['الدفع', esc(PAY_AR[o.payment] || o.payment)],
+      ['البكرات', filamentLines(o)],
+      ...(Number(o.delivery_fee) > 0 ? [['التوصيل', `$${esc(Number(o.delivery_fee).toFixed(2))}`]] : []),
+      ['المجموع', `$${esc(Number(o.total).toFixed(2))}`],
+      ['ملاحظات', esc(o.note)],
+      ['الحساب', esc(o.email)],
+    ])}
+    <p>المخزون بينقص بس تأكّد الطلب.</p>
+    ${button(`${SITE()}/admin/filament`, 'افتح طلبات الفيلامنت')}
+  </div>`;
+  return send({
+    subject: `🧵 طلب فيلامنت #${o.id} — ${o.name} — $${Number(o.total).toFixed(2)}`,
+    html,
+    text: `طلب فيلامنت #${o.id}\n${o.name} — ${o.phone}\n$${o.total}\n${SITE()}/admin/filament`,
+    replyTo: o.email || undefined,
+  });
+}
+
+/** تأكيد طلب الفيلامنت للزبون (إذا عنده إيميل) */
+export function confirmFilamentOrder(o) {
+  return toCustomer(
+    o.email,
+    `✅ استلمنا طلب الفيلامنت #${o.id} — 3DSTL`,
+    `شكراً ${esc(o.name)}، استلمنا طلبك!`,
+    `${table([
+      ['رقم الطلب', `#${esc(o.id)}`],
+      ['البكرات', filamentLines(o)],
+      ...(Number(o.delivery_fee) > 0 ? [['التوصيل', `$${esc(Number(o.delivery_fee).toFixed(2))}`]] : []),
+      ['المجموع', `$${esc(Number(o.total).toFixed(2))}`],
+      ['الدفع', esc(PAY_AR[o.payment] || o.payment)],
+    ])}
+    <p>رح نتواصل معك على ${esc(o.phone)} لتأكيد الطلب.</p>`,
+    `استلمنا طلب الفيلامنت #${o.id} — المجموع $${o.total}. رح نتواصل معك قريباً. 3DSTL`,
+  );
+}
+
 // ─────────────────────────── to the customer ───────────────────────────
 
 const customerShell = (title, body) => `<div dir="rtl" style="font-family:Arial,sans-serif;max-width:560px">
