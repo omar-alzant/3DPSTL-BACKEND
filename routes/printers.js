@@ -169,7 +169,7 @@ router.post('/:id/command', authMiddleware, requireAdmin, async (req, res) => {
     if (!COMMANDS.includes(command)) return res.status(400).json({ error: 'Bad command' });
     const { data: p } = await supabaseAdmin.from('printers').select('id, updated_at').eq('id', String(req.params.id)).maybeSingle();
     if (!p) return res.status(404).json({ error: 'Printer not found' });
-    if (Date.now() - new Date(p.updated_at).getTime() > STALE_MS) return res.status(409).json({ error: 'المكنة مش متّصلة هلّق' });
+    if (Date.now() - new Date(p.updated_at).getTime() > STALE_MS) return res.status(409).json({ error: 'الطابعة غير متّصلة الآن' });
     const { data, error } = await supabaseAdmin.from('printer_commands')
       .insert({ printer_id: p.id, command, created_by: req.id }).select().single();
     if (error) throw error;

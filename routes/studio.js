@@ -178,7 +178,7 @@ router.post('/share-image', async (req, res) => {
   try {
     const now = Date.now();
     const list = (shareHits.get(req.ip) || []).filter((t) => now - t < 10 * 60e3);
-    if (list.length >= 60) return res.status(429).json({ error: 'كتير محاولات، جرّب بعد شوي' });
+    if (list.length >= 60) return res.status(429).json({ error: 'محاولات كثيرة، حاول بعد قليل' });
     list.push(now);
     shareHits.set(req.ip, list);
 
@@ -452,17 +452,17 @@ router.post('/orders/admin/:id/notify-ready', authMiddleware, requireAdmin, asyn
     const { data: o, error } = await supabaseAdmin.from(TABLE).select('*').eq('id', id).maybeSingle();
     if (error) throw error;
     if (!o) return res.status(404).json({ error: 'الطلب غير موجود' });
-    if (!o.user_id) return res.status(400).json({ error: 'هالطلب مش مربوط بحساب، فما في إيميل' });
+    if (!o.user_id) return res.status(400).json({ error: 'هذا الطلب غير مرتبط بحساب، لذا لا يوجد بريد إلكتروني' });
     const { data: u, error: e2 } = await supabaseAdmin.auth.admin.getUserById(o.user_id);
     if (e2) throw e2;
     const email = u?.user?.email;
-    if (!email) return res.status(400).json({ error: 'ما في إيميل لهالزبون' });
+    if (!email) return res.status(400).json({ error: 'لا يوجد بريد إلكتروني لهذا الزبون' });
     const ok = await readyStudioOrder({ ...o, email }, str(req.body?.message, 1000));
-    if (!ok) return res.status(502).json({ error: 'ما انبعت الإيميل، جرّب كمان شوي' });
+    if (!ok) return res.status(502).json({ error: 'لم يُرسل البريد الإلكتروني، حاول بعد قليل' });
     res.json({ ok: true, email });
   } catch (err) {
     console.error('studio ready email error:', err.message);
-    res.status(500).json({ error: 'تعذّر إرسال الإيميل' });
+    res.status(500).json({ error: 'تعذّر إرسال البريد الإلكتروني' });
   }
 });
 

@@ -106,7 +106,7 @@ export function notifyStudioOrder(o) {
       ['ملاحظات', esc(o.notes)],
       ['الحساب', esc(o.email)],
     ])}
-    ${hasImage ? '<p>📎 التصميم فيه صورة/لوغو مرفوع — افتحه من لوحة الإدارة.</p>' : ''}
+    ${hasImage ? '<p>📎 في التصميم صورة/شعار مرفوع — افتحه من لوحة الإدارة.</p>' : ''}
     ${button(`${SITE()}/admin/studio`, 'افتح الطلب في لوحة الإدارة')}
     <details><summary style="color:#666">إعدادات التصميم</summary><p style="font-size:12px;color:#444" dir="ltr">${designSummary(o.params)}</p></details>
   </div>`;
@@ -170,7 +170,7 @@ export function notifyShopOrder(order, items = [], email) {
   });
 }
 
-const PAY_AR = { cash: 'كاش عند الاستلام', whish: 'Whish Money', neo: 'Neo' };
+const PAY_AR = { cash: 'نقداً عند الاستلام', whish: 'Whish Money', neo: 'Neo' };
 const filamentLines = (o) => (o.items || [])
   .map((i) => `${esc(i.qty)} × ${esc(i.label)} ${i.color_name ? `— ${esc(i.color_name)}` : ''} ${i.material ? `(${esc(i.material)})` : ''} — $${esc(Number(i.unit_price).toFixed(2))}`)
   .join('<br>');
@@ -190,7 +190,7 @@ export function notifyFilamentOrder(o) {
       ['ملاحظات', esc(o.note)],
       ['الحساب', esc(o.email)],
     ])}
-    <p>المخزون بينقص بس تأكّد الطلب.</p>
+    <p>ينقص المخزون فقط عند تأكيد الطلب.</p>
     ${button(`${SITE()}/admin/filament`, 'افتح طلبات الفيلامنت')}
   </div>`;
   return send({
@@ -214,8 +214,8 @@ export function confirmFilamentOrder(o) {
       ['المجموع', `$${esc(Number(o.total).toFixed(2))}`],
       ['الدفع', esc(PAY_AR[o.payment] || o.payment)],
     ])}
-    <p>رح نتواصل معك على ${esc(o.phone)} لتأكيد الطلب.</p>`,
-    `استلمنا طلب الفيلامنت #${o.id} — المجموع $${o.total}. رح نتواصل معك قريباً. 3DSTL`,
+    <p>سنتواصل معك على ${esc(o.phone)} لتأكيد الطلب.</p>`,
+    `استلمنا طلب الفيلامنت #${o.id} — المجموع $${o.total}. سنتواصل معك قريباً. 3DSTL`,
   );
 }
 
@@ -225,7 +225,7 @@ const customerShell = (title, body) => `<div dir="rtl" style="font-family:Arial,
   <h2 style="margin:0 0 8px;color:#6a4dff">3DSTL</h2>
   <h3 style="margin:0 0 12px">${title}</h3>
   ${body}
-  <p style="color:#666;font-size:13px;margin-top:20px">لأي سؤال، ردّ على هذا الإيميل أو راسلنا على 3dstl.lb@gmail.com<br>— فريق 3DSTL</p>
+  <p style="color:#666;font-size:13px;margin-top:20px">لأي سؤال، ردّ على هذا البريد أو راسلنا على 3dstl.lb@gmail.com<br>— فريق 3DSTL</p>
 </div>`;
 
 const toCustomer = (email, subject, title, body, text) =>
@@ -244,9 +244,9 @@ export function confirmShopOrder(order, items = [], email) {
       ['المجموع', `$${esc(Number(order.total_amount).toFixed(2))}`],
       ['التوصيل إلى', `${esc(order.shipping_address)} ${order.shipping_city ? `— ${esc(order.shipping_city)}` : ''}`],
     ])}
-    <p>رح نتواصل معك على ${esc(order.shipping_phone)} لتأكيد الطلب والتوصيل.</p>
+    <p>سنتواصل معك على ${esc(order.shipping_phone)} لتأكيد الطلب والتوصيل.</p>
     ${button(`${SITE()}/profile`, 'طلباتي')}`,
-    `استلمنا طلبك #${order.id} — المجموع $${order.total_amount}. رح نتواصل معك قريباً. 3DSTL`,
+    `استلمنا طلبك #${order.id} — المجموع $${order.total_amount}. سنتواصل معك قريباً. 3DSTL`,
   );
 }
 
@@ -263,8 +263,8 @@ export function confirmStudioOrder(o) {
       ['الكمية', esc(o.qty)],
       ['السعر التقريبي', est.price ? `${esc(est.price)} ${esc(est.currency)}` : ''],
     ])}
-    <p>السعر تقريبي — رح نتواصل معك على ${esc(o.customer_phone)} لتأكيد التفاصيل والسعر النهائي قبل الطباعة.</p>`,
-    `استلمنا طلب الطباعة ${o.id}. رح نتواصل معك قريباً. 3DSTL`,
+    <p>السعر تقريبي — سنتواصل معك على ${esc(o.customer_phone)} لتأكيد التفاصيل والسعر النهائي قبل الطباعة.</p>`,
+    `استلمنا طلب الطباعة ${o.id}. سنتواصل معك قريباً. 3DSTL`,
   );
 }
 
@@ -290,16 +290,16 @@ export function confirmCreditRequest(r) {
   return toCustomer(
     r.email,
     `⏳ استلمنا طلب شحن الكريدت ${r.id} — 3DSTL`,
-    'استلمنا طلب الشحن وعم نراجعه',
+    'استلمنا طلب الشحن ونراجعه',
     `${table([
       ['رقم الطلب', esc(r.id)],
       ['الباقة', `${esc(Number(r.credits).toLocaleString())} كريدت`],
       ['المبلغ', `${esc(Number(r.price).toFixed(2))} ${esc(r.currency)}`],
       ['رقم العملية', `<span dir="ltr">${esc(r.reference)}</span>`],
     ])}
-    <p>بس نتأكد من وصول التحويل، بينزل الرصيد بحسابك وبيوصلك إيميل.</p>
+    <p>بعد التأكد من وصول التحويل، يُضاف الرصيد إلى حسابك ويصلك بريد إلكتروني.</p>
     ${button(`${SITE()}/credits`, 'رصيدي')}`,
-    `استلمنا طلب الشحن ${r.id} (${r.credits} كريدت). رح نراجعه قريباً. 3DSTL`,
+    `استلمنا طلب الشحن ${r.id} (${r.credits} كريدت). سنراجعه قريباً. 3DSTL`,
   );
 }
 
@@ -308,7 +308,7 @@ export function notifyCreditDecision(r, approved, balance) {
   return approved
     ? toCustomer(
         r.email,
-        `🎉 انضاف ${Number(r.credits).toLocaleString()} كريدت لحسابك — 3DSTL`,
+        `🎉 أُضيف ${Number(r.credits).toLocaleString()} كريدت إلى حسابك — 3DSTL`,
         'تمّت الموافقة على طلب الشحن',
         `${table([
           ['رقم الطلب', esc(r.id)],
@@ -316,16 +316,16 @@ export function notifyCreditDecision(r, approved, balance) {
           ['رصيدك الحالي', balance != null ? esc(Number(balance).toLocaleString()) : ''],
         ])}
         ${button(`${SITE()}/studio`, 'ابدأ التصميم')}`,
-        `انضاف ${r.credits} كريدت لحسابك. رصيدك: ${balance ?? ''}. 3DSTL`,
+        `تمت الإضافة ${r.credits} كريدت إلى حسابك. رصيدك: ${balance ?? ''}. 3DSTL`,
       )
     : toCustomer(
         r.email,
         `طلب الشحن ${r.id} لم يُقبل — 3DSTL`,
-        'ما قدرنا نأكّد التحويل',
-        `<p>ما لقينا تحويل مطابق لطلب الشحن ${esc(r.id)} (رقم العملية <span dir="ltr">${esc(r.reference)}</span>).</p>
+        'لم نتمكن من تأكيد التحويل',
+        `<p>لم نجد تحويلاً مطابقاً لطلب الشحن ${esc(r.id)} (رقم العملية <span dir="ltr">${esc(r.reference)}</span>).</p>
         ${r.admin_note ? `<p>ملاحظة: ${esc(r.admin_note)}</p>` : ''}
-        <p>إذا دفعت فعلاً، ردّ على هذا الإيميل مع صورة عن الإيصال ومنصلّحها.</p>`,
-        `طلب الشحن ${r.id} لم يُقبل. ردّ على هذا الإيميل مع الإيصال إذا دفعت. 3DSTL`,
+        <p>إذا كنت قد دفعت فعلاً، ردّ على هذا البريد مع صورة الإيصال وسنصحّح الأمر.</p>`,
+        `طلب الشحن ${r.id} لم يُقبل. ردّ على هذا البريد مع الإيصال إذا كنت قد دفعت. 3DSTL`,
       );
 }
 
@@ -333,20 +333,20 @@ export function notifyCreditDecision(r, approved, balance) {
 
 /** خطأ بالموقع (من متصفح زبون أو من السيرفر) */
 export function notifyError(e) {
-  const where = e.source === 'client' ? 'عند زبون (المتصفح)' : 'بالسيرفر';
+  const where = e.source === 'client' ? 'لدى الزبون (المتصفح)' : 'في الخادم';
   const html = `<div dir="rtl" style="font-family:Arial,sans-serif">
-    <h2 style="margin:0 0 8px">⚠️ صار خطأ ${where}</h2>
+    <h2 style="margin:0 0 8px">⚠️ حدث خطأ ${where}</h2>
     ${table([
       ['الخطأ', `<span dir="ltr">${esc(e.message)}</span>`],
       ['الصفحة', e.url ? `<span dir="ltr">${esc(e.url)}</span>` : ''],
       ['الجهاز', e.userAgent ? `<span dir="ltr" style="font-weight:normal;font-size:12px">${esc(e.userAgent)}</span>` : ''],
     ])}
     ${e.stack ? `<pre dir="ltr" style="font-size:11px;background:#f5f5f5;padding:8px;white-space:pre-wrap">${esc(String(e.stack).split('\n').slice(0, 8).join('\n'))}</pre>` : ''}
-    <p style="color:#666;font-size:13px">إذا تكرّر نفس الخطأ ما بيوصلك إيميل تاني إلا بعد 6 ساعات. كل التفاصيل بلوحة الإدارة.</p>
+    <p style="color:#666;font-size:13px">إذا تكرّر الخطأ نفسه فلن يصلك بريد آخر إلا بعد 6 ساعات. كل التفاصيل في لوحة الإدارة.</p>
     ${button(`${SITE()}/admin/system`, 'افتح الأخطاء')}
   </div>`;
   return send({
-    subject: `⚠️ خطأ بالموقع ${e.source === 'client' ? '(متصفح)' : '(سيرفر)'}: ${String(e.message).slice(0, 80)}`,
+    subject: `⚠️ خطأ في الموقع ${e.source === 'client' ? '(متصفح)' : '(خادم)'}: ${String(e.message).slice(0, 80)}`,
     html,
     text: `خطأ ${where}\n${e.message}\n${e.url || ''}\n${SITE()}/admin/system`,
   });
