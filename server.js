@@ -20,6 +20,7 @@ import filamentsRouter from "./routes/filaments.js";
 import humanRouter from "./routes/human.js";
 import creditsRouter from "./routes/credits.js";
 import accountsRouter from './routes/accounts.js';
+import { specialAccessRouter, adminSpecialAccessRouter } from './routes/specialAccess.js';
 import { guardWrites } from "./middleware/human.js";
 import { logRouter, systemRouter } from "./routes/system.js";
 import { logError } from "./services/errorLog.js";
@@ -82,6 +83,8 @@ app.use("/api/printers", printersRouter);
 app.use("/api/filaments", filamentsRouter);
 app.use("/api/credits", creditsRouter);
 app.use("/api/admin/accounts", accountsRouter);
+app.use("/api/special-access", specialAccessRouter); // private tools: may this user open one?
+app.use("/api/admin/special-access", adminSpecialAccessRouter); // Admin → Private tools
 app.use("/api/system", systemRouter);
 app.use("/api/search", searchRouter);
 
