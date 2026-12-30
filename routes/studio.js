@@ -201,6 +201,72 @@ router.post('/share-image', async (req, res) => {
   }
 });
 
+// ---------- Short design links: /s/<id> ----------
+// The changed settings of a design are stored as a small JSON file (private bucket, created by itself,
+// no SQL needed). The id comes from the content, so the same design always gets the same link.
+const LINK_BUCKET = 'studio-links';
+const LINK_MAX = 20_000;
+const LINK_ID = /^[A-Za-z0-9]{8}$/;
+const B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const linkHits = new Map();
+let linkBucketReady = false;
+async function ensureLinkBucket() {
+  if (linkBucketReady) return;
+  const { data } = await supabaseAdmin.storage.getBucket(LINK_BUCKET);
+  if (!data) {
+    const { error } = await supabaseAdmin.storage.createBucket(LINK_BUCKET, { public: false });
+    if (error && !/exist/i.test(error.message)) throw error;
+  }
+  linkBucketReady = true;
+}
+const linkId = (text) => {
+  let n = BigInt('0x' + crypto.createHash('sha256').update(text).digest('hex'));
+  let out = '';
+  for (let i = 0; i < 8; i++) { out += B62[Number(n % 62n)]; n /= 62n; }
+  return out;
+};
+
+// POST /api/studio/links  { toolId, d } → { id }   (d = the ?d=… text of the long link)
+router.post('/links', async (req, res) => {
+  try {
+    const now = Date.now();
+    const list = (linkHits.get(req.ip) || []).filter((t) => now - t < 10 * 60e3);
+    if (list.length >= 60) return res.status(429).json({ error: 'محاولات كثيرة، حاول بعد قليل' });
+    list.push(now);
+    linkHits.set(req.ip, list);
+
+    const toolId = String(req.body?.toolId || '');
+    const d = String(req.body?.d || '');
+    if (!/^[a-z0-9-]{1,60}$/.test(toolId) || !/^[A-Za-z0-9_-]+$/.test(d)) return res.status(400).json({ error: 'التصميم غير صالح' });
+    if (d.length > LINK_MAX) return res.status(413).json({ error: 'التصميم كبير' });
+
+    await ensureLinkBucket();
+    const text = JSON.stringify({ toolId, d });
+    const id = linkId(text);
+    const up = await supabaseAdmin.storage.from(LINK_BUCKET).upload(`${id}.json`, Buffer.from(text), { contentType: 'application/json', upsert: true });
+    if (up.error) throw up.error;
+    res.json({ id });
+  } catch (err) {
+    console.error('studio link save error:', err.message);
+    res.status(500).json({ error: 'تعذّر تجهيز الرابط' });
+  }
+});
+
+// GET /api/studio/links/:id → { toolId, d }
+router.get('/links/:id', async (req, res) => {
+  if (!LINK_ID.test(req.params.id)) return res.status(404).json({ error: 'الرابط غير موجود' });
+  try {
+    const { data, error } = await supabaseAdmin.storage.from(LINK_BUCKET).download(`${req.params.id}.json`);
+    if (error || !data) return res.status(404).json({ error: 'الرابط غير موجود' });
+    const { toolId, d } = JSON.parse(await data.text());
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.json({ toolId, d });
+  } catch (err) {
+    console.error('studio link read error:', err.message);
+    res.status(500).json({ error: 'تعذّر فتح الرابط' });
+  }
+});
+
 // POST /api/studio/orders — logged-in customers
 // login required (like shop orders): the order is linked to the customer's account
 router.post('/orders', authMiddleware, rateLimit, async (req, res) => {
