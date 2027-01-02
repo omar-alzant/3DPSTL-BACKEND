@@ -10,7 +10,7 @@
 -- ١) نوع حركة جديد بالسجل: welcome
 alter table public.credit_ledger drop constraint if exists credit_ledger_kind_check;
 alter table public.credit_ledger add constraint credit_ledger_kind_check
-  check (kind in ('topup', 'download', 'admin', 'refund', 'welcome'));
+  check (kind in ('topup', 'download', 'admin', 'refund', 'welcome', 'order', 'discount', 'reward'));
 
 -- ما في هديتين لنفس الحساب
 create unique index if not exists credit_ledger_welcome_once on public.credit_ledger (user_id) where kind = 'welcome';

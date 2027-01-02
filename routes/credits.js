@@ -24,11 +24,13 @@ async function requireAdmin(req, res, next) {
   }
 }
 
-async function balanceOf(userId) {
-  const { data, error } = await supabaseAdmin.from('credit_balances').select('balance').eq('user_id', userId).maybeSingle();
+// { balance, earned } — earned = the part that came from orders, which can also be used as a discount (DB/loyalty.sql)
+async function balancesOf(userId) {
+  const { data, error } = await supabaseAdmin.from('credit_balances').select('*').eq('user_id', userId).maybeSingle();
   if (error) throw error;
-  return data?.balance || 0;
+  return { balance: data?.balance || 0, earned: data?.earned || 0 };
 }
+const balanceOf = async (userId) => (await balancesOf(userId)).balance;
 
 /** كلفة تنزيل ملف من أداة: قيمة الأداة، وإلا القيمة الافتراضية */
 export function toolCredits(settings, toolId) {
@@ -74,9 +76,9 @@ router.get('/packages', async (req, res) => {
 // GET /api/credits/me — balance, recent movements and top-up requests
 router.get('/me', authMiddleware, async (req, res) => {
   try {
-    const [admin, balance, ledger, requests] = await Promise.all([
+    const [admin, { balance, earned }, ledger, requests] = await Promise.all([
       isAdmin(req.id),
-      balanceOf(req.id),
+      balancesOf(req.id),
       supabaseAdmin.from('credit_ledger').select('id, delta, balance_after, kind, tool_id, ref, note, created_at')
         .eq('user_id', req.id).order('created_at', { ascending: false }).limit(30),
       supabaseAdmin.from('credit_requests').select('id, credits, price, currency, method, reference, status, admin_note, created_at, decided_at')
@@ -84,7 +86,7 @@ router.get('/me', authMiddleware, async (req, res) => {
     ]);
     if (ledger.error) throw ledger.error;
     if (requests.error) throw requests.error;
-    res.json({ balance, isAdmin: admin, ledger: ledger.data, requests: requests.data });
+    res.json({ balance, earned, isAdmin: admin, ledger: ledger.data, requests: requests.data });
   } catch (err) {
     console.error('credits me error:', err.message);
     res.status(500).json({ error: 'تعذّر تحميل رصيدك' });
@@ -388,9 +390,9 @@ router.get('/admin/users', authMiddleware, requireAdmin, async (req, res) => {
     }
     const { data: users, error } = await query;
     if (error) throw error;
-    const { data: bal } = await supabaseAdmin.from('credit_balances').select('user_id, balance').in('user_id', users.map((u) => u.id));
-    const map = Object.fromEntries((bal || []).map((b) => [b.user_id, b.balance]));
-    res.json(users.map((u) => ({ ...u, balance: map[u.id] || 0 })).sort((a, b) => b.balance - a.balance));
+    const { data: bal } = await supabaseAdmin.from('credit_balances').select('*').in('user_id', users.map((u) => u.id));
+    const map = Object.fromEntries((bal || []).map((b) => [b.user_id, b]));
+    res.json(users.map((u) => ({ ...u, balance: map[u.id]?.balance || 0, earned: map[u.id]?.earned || 0 })).sort((a, b) => b.balance - a.balance));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -403,14 +405,15 @@ router.get('/admin/users/:id/ledger', authMiddleware, requireAdmin, async (req, 
   res.json(data);
 });
 
-// Manual adjustment (cash, gift, refund...). Body: { userId, delta, note }
+// Manual adjustment (cash, gift, refund...). Body: { userId, delta, note, reward? }
+// reward: the points can also be used as a discount on orders
 router.post('/admin/adjust', authMiddleware, requireAdmin, async (req, res) => {
   try {
     const delta = parseInt(req.body?.delta, 10);
     const userId = str(req.body?.userId, 60);
     if (!userId || !delta || Math.abs(delta) > 10_000_000) return res.status(400).json({ error: 'Invalid amount' });
     const { data, error } = await supabaseAdmin.rpc('credit_apply', {
-      p_user: userId, p_delta: delta, p_kind: 'admin',
+      p_user: userId, p_delta: delta, p_kind: req.body?.reward === true ? 'reward' : 'admin',
       p_note: str(req.body?.note, 300) || null, p_by: req.id,
     });
     if (error) {

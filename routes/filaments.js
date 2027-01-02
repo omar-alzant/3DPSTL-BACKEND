@@ -209,7 +209,10 @@ router.post('/orders', optionalAuth, async (req, res) => {
       .filter((i) => /^[0-9a-f-]{36}$/i.test(i.id) && i.qty > 0 && i.qty <= 9999);
     if (!items.length) return res.status(400).json({ error: 'empty' });
 
-    const { data, error } = await supabaseAdmin.rpc('filament_place_order', { p_user: req.id || null, p_info: info, p_items: items });
+    // points as a discount: only on a customer's own account (the session may have expired)
+    const usePoints = b.usePoints === true;
+    if (usePoints && !req.id) return res.status(401).json({ error: 'login' });
+    const { data, error } = await supabaseAdmin.rpc(usePoints ? 'filament_place_order_points' : 'filament_place_order', { p_user: req.id || null, p_info: info, p_items: items });
     if (error) {
       const m = /stock:([0-9a-f-]+):(\d+)/i.exec(error.message);
       if (m) return res.status(409).json({ error: 'stock', id: m[1], available: Number(m[2]) });
@@ -222,7 +225,7 @@ router.post('/orders', optionalAuth, async (req, res) => {
       notifyFilamentOrder(order).catch(() => {});
       confirmFilamentOrder(order).catch(() => {});
     }
-    res.status(201).json({ id: data.id, total: Number(data.total), subtotal: Number(data.subtotal ?? data.total), delivery_fee: Number(data.delivery_fee || 0), items: order?.items || [] });
+    res.status(201).json({ id: data.id, total: Number(data.total), subtotal: Number(data.subtotal ?? data.total), delivery_fee: Number(data.delivery_fee || 0), points_discount: Number(data.points_discount || 0), items: order?.items || [] });
   } catch (err) {
     console.error('filament order error:', err.message);
     res.status(500).json({ error: err.message });

@@ -308,6 +308,8 @@ router.post('/orders', authMiddleware, rateLimit, async (req, res) => {
       notes: str(b.notes, 1000),
       estimate: est && { grams: num(est.grams), minutes: num(est.minutes), price: num(est.price), currency: str(est.currency, 8) },
       size: Array.isArray(b.size) ? b.size.slice(0, 3).map(Number) : null,
+      // the customer wants their points used as a discount: counted when the admin sets the final amount
+      ...(b.usePoints === true ? { use_points: true } : {}),
     };
     const { error } = await supabaseAdmin.from(TABLE).insert(row);
     if (error) throw error;
@@ -454,11 +456,12 @@ router.get('/orders/my', authMiddleware, async (req, res) => {
   try {
     const { data, error } = await supabaseAdmin
       .from(TABLE)
-      .select('id, status, tool_id, tool_name, params, qty, estimate, size, created_at, updated_at')
+      .select('*')
       .eq('user_id', req.id)
       .order('created_at', { ascending: false });
     if (error) throw error;
-    res.json(data);
+    res.json(data.map(({ id, status, tool_id, tool_name, params, qty, estimate, size, created_at, updated_at, use_points, points_used, points_discount, points_earned }) =>
+      ({ id, status, tool_id, tool_name, params, qty, estimate, size, created_at, updated_at, use_points, points_used, points_discount, points_earned })));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -558,7 +561,9 @@ async function withAccounts(orders) {
   const ids = [...new Set((orders || []).map((o) => o.user_id).filter(Boolean))];
   if (!ids.length) return orders;
   const { data } = await supabaseAdmin.from('profiles').select('id, full_name, email').in('id', ids);
-  const by = new Map((data || []).map((p) => [p.id, { email: p.email, name: p.full_name }]));
+  const { data: bal } = await supabaseAdmin.from('credit_balances').select('*').in('user_id', ids);
+  const earned = new Map((bal || []).map((b) => [b.user_id, b.earned || 0]));
+  const by = new Map((data || []).map((p) => [p.id, { email: p.email, name: p.full_name, earned: earned.get(p.id) || 0 }]));
   return orders.map((o) => (o.user_id ? { ...o, account: by.get(o.user_id) || { email: null, name: null } } : o));
 }
 
@@ -661,6 +666,30 @@ router.patch('/orders/admin/:id', authMiddleware, requireAdmin, async (req, res)
     res.json((await withAccounts([data]))[0]);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/studio/orders/admin/:id/final-price  { price, usePoints } — admin: the final amount, before the points discount.
+// The discount and the points are counted in the database (DB/loyalty.sql).
+router.put('/orders/admin/:id/final-price', authMiddleware, requireAdmin, async (req, res) => {
+  try {
+    const id = String(req.params.id || '');
+    if (!validId(id)) return res.status(400).json({ error: 'Bad order id' });
+    const price = Math.round(Number(req.body?.price) * 100) / 100;
+    if (!(price > 0 && price <= 100000)) return res.status(400).json({ error: 'اكتب مبلغاً صحيحاً' });
+    const { error } = await supabaseAdmin.rpc('studio_set_final_price', { p_id: id, p_price: price, p_use: req.body?.usePoints === true });
+    if (error) {
+      if (/not_found/.test(error.message)) return res.status(404).json({ error: 'الطلب غير موجود' });
+      if (/closed/.test(error.message)) return res.status(409).json({ error: 'الطلب ملغى' });
+      if (/studio_set_final_price/.test(error.message)) return res.status(500).json({ error: 'شغّل الملف DB/loyalty.sql في Supabase أولاً' });
+      throw error;
+    }
+    const { data, error: e2 } = await supabaseAdmin.from(TABLE).select('*').eq('id', id).single();
+    if (e2) throw e2;
+    res.json((await withAccounts([data]))[0]);
+  } catch (err) {
+    console.error('studio final price error:', err.message);
+    res.status(500).json({ error: 'تعذّر حفظ المبلغ' });
   }
 });
 

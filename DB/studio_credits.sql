@@ -4,7 +4,7 @@
 -- كل تنزيل ملف من الـ Studio يخصم قيمة الأداة (تُحدَّد من Admin → Studio Pricing).
 -- الأدمن لا يُخصم منه شيء.
 --
--- Run once in Supabase → SQL Editor. Safe to run again.
+-- Run once in Supabase → SQL Editor. Safe to run again (then run loyalty.sql again after it).
 -- Only the backend (service role) touches these tables (RLS on, no policies).
 -- =====================================================================
 

@@ -104,6 +104,7 @@ export function notifyStudioOrder(o) {
       ['السعر التقريبي', est.price ? `${esc(est.price)} ${esc(est.currency)}` : ''],
       ['المقاس', Array.isArray(o.size) ? `${o.size.map(esc).join(' × ')} مم` : ''],
       ['ملاحظات', esc(o.notes)],
+      ['النقاط', o.use_points ? 'يريد استعمال نقاطه كخصم' : ''],
       ['الحساب', esc(o.email)],
     ])}
     ${hasImage ? '<p>📎 في التصميم صورة/شعار مرفوع — افتحه من لوحة الإدارة.</p>' : ''}
@@ -186,6 +187,7 @@ export function notifyFilamentOrder(o) {
       ['الدفع', esc(PAY_AR[o.payment] || o.payment)],
       ['البكرات', filamentLines(o)],
       ...(Number(o.delivery_fee) > 0 ? [['التوصيل', `$${esc(Number(o.delivery_fee).toFixed(2))}`]] : []),
+      ...(Number(o.points_discount) > 0 ? [['خصم النقاط', `−$${esc(Number(o.points_discount).toFixed(2))} (${esc(o.points_used)} نقطة)`]] : []),
       ['المجموع', `$${esc(Number(o.total).toFixed(2))}`],
       ['ملاحظات', esc(o.note)],
       ['الحساب', esc(o.email)],
@@ -211,6 +213,7 @@ export function confirmFilamentOrder(o) {
       ['رقم الطلب', `#${esc(o.id)}`],
       ['البكرات', filamentLines(o)],
       ...(Number(o.delivery_fee) > 0 ? [['التوصيل', `$${esc(Number(o.delivery_fee).toFixed(2))}`]] : []),
+      ...(Number(o.points_discount) > 0 ? [['خصم النقاط', `−$${esc(Number(o.points_discount).toFixed(2))} (${esc(o.points_used)} نقطة)`]] : []),
       ['المجموع', `$${esc(Number(o.total).toFixed(2))}`],
       ['الدفع', esc(PAY_AR[o.payment] || o.payment)],
     ])}
